@@ -34,8 +34,9 @@ class WallpaperHoleDrawable(
     private val holeRect = RectF()
     private var radius = 0f
     private var glowColor = 0
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
     private val glowRect = RectF()
+    private val glowWidth = res.getDimension(R.dimen.gap)
 
     /** Halo suave del color dado alrededor del hueco (por fuera), para separar el mapa del panel. */
     fun setHoleGlow(color: Int) {
@@ -74,15 +75,17 @@ class WallpaperHoleDrawable(
             if (paint.shader == null) onBoundsChange(bounds)
             canvas.drawRect(bounds, paint)
         }
-        // Halo: anillos concéntricos que se desvanecen hacia afuera (dibujados fuera del hueco).
+        // El recorte del hueco mantiene el halo fuera del mapa. La intensidad
+        // cae de forma cuadrática hasta desaparecer en el espacio entre tarjetas.
         if (glowColor != 0 && !holeRect.isEmpty) {
-            // Halo discreto: 3 anillos de 1 px que se desvanecen.
-            glowPaint.strokeWidth = 1f
-            for (i in 1..3) {
-                val off = i.toFloat()
-                glowRect.set(holeRect.left - off, holeRect.top - off, holeRect.right + off, holeRect.bottom + off)
-                glowPaint.color = ((70 - i * 20) shl 24) or (glowColor and 0x00FFFFFF)
-                canvas.drawRoundRect(glowRect, radius + off, radius + off, glowPaint)
+            glowPaint.color = glowColor
+            for (i in 0 until glowWidth.toInt()) {
+                val t = 1f - (i + 0.5f) / glowWidth
+                val offset = i + 0.5f
+                glowRect.set(holeRect)
+                glowRect.inset(-offset, -offset)
+                glowPaint.alpha = (180f * t * t).toInt()
+                canvas.drawRoundRect(glowRect, radius + offset, radius + offset, glowPaint)
             }
         }
         canvas.restoreToCount(save)

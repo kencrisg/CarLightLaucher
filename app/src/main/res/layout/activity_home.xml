@@ -15,10 +15,13 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="horizontal"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:padding="@dimen/gap">
 
         <!-- ================= IZQUIERDA ================= -->
         <LinearLayout
+            android:clipChildren="false"
             android:layout_width="@dimen/side_column"
             android:layout_height="match_parent"
             android:orientation="vertical">
@@ -359,13 +362,11 @@
 
             <ImageButton
                 android:id="@+id/mapCenter"
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
                 android:layout_gravity="bottom|end"
-                android:layout_margin="16dp"
                 android:contentDescription="@string/cd_map_center"
                 android:elevation="7dp"
-                android:padding="13dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_my_position"
                 android:tint="@android:color/white" />
@@ -373,6 +374,7 @@
 
         <!-- ================= DERECHA ================= -->
         <LinearLayout
+            android:clipChildren="false"
             android:layout_width="@dimen/side_column"
             android:layout_height="match_parent"
             android:orientation="vertical">

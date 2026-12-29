@@ -195,12 +195,17 @@ object WallpaperRenderer {
         val rnd = Random(7)
         val hf = h.toFloat()
 
+        fun muted(color: Int, strength: Float) {
+            paint.color = color
+            paint.alpha = (paint.alpha * strength).toInt()
+        }
+
         // Capa lejana
-        paint.color = p.far
+        muted(p.far, 0.58f)
         var x = -10f
         while (x < w) {
             val bw = rnd.nextInt(30, 72).toFloat()
-            val bh = hf * rnd.range(0.14f, 0.40f)
+            val bh = hf * rnd.range(0.12f, 0.32f)
             c.drawRect(x, hf - bh, x + bw, hf, paint)
             x += bw + rnd.nextInt(0, 6)
         }
@@ -209,9 +214,9 @@ object WallpaperRenderer {
         x = -6f
         while (x < w) {
             val bw = rnd.nextInt(26, 64).toFloat()
-            val bh = hf * rnd.range(0.06f, 0.26f)
+            val bh = hf * rnd.range(0.05f, 0.21f)
             val top = hf - bh
-            paint.color = p.near
+            muted(p.near, 0.56f)
             c.drawRect(x, top, x + bw, hf, paint)
 
             var wy = top + 8f
@@ -219,7 +224,7 @@ object WallpaperRenderer {
                 var wx = x + 5f
                 while (wx < x + bw - 6f) {
                     if (rnd.nextFloat() < 0.32f) {
-                        paint.color = if (rnd.nextBoolean()) p.window1 else p.window2
+                        muted(if (rnd.nextBoolean()) p.window1 else p.window2, 0.40f)
                         c.drawRect(wx, wy, wx + 3f, wy + 4f, paint)
                     }
                     wx += 8f
@@ -228,7 +233,7 @@ object WallpaperRenderer {
             }
 
             if (p.neon.isNotEmpty() && rnd.nextFloat() < 0.45f) {
-                paint.color = p.neon[rnd.nextInt(p.neon.size)]
+                muted(p.neon[rnd.nextInt(p.neon.size)], 0.32f)
                 c.drawRect(x, top, x + bw, top + 2f, paint)
             }
             x += bw + rnd.nextInt(2, 10)

@@ -224,6 +224,6 @@
     <string name="belt_setup">Toca para registrar el último cambio</string>
     <string name="car_change_next">Próximo cambio a los %1$s</string>
     <string name="belt_due">Cambio pendiente desde los %1$s</string>
-    <string name="car_motor_short">Aceite de motor</string>
+    <string name="car_motor_short">Aceite motor</string>
     <string name="car_belt_short">Distribución</string>
 </resources>

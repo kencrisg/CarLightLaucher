@@ -12,6 +12,7 @@ import android.widget.Toast
 import com.carlight.launcher.R
 import com.carlight.launcher.apps.AppRepository
 import com.carlight.launcher.apps.IconCache
+import com.carlight.launcher.car.CarData
 import com.carlight.launcher.databinding.ActivityHomeBinding
 import com.carlight.launcher.media.BtSource
 import com.carlight.launcher.media.BtState
@@ -106,7 +107,10 @@ class Dashboard(
     init {
         root.background = wallpaper
         val radius = ctx.resources.getDimension(R.dimen.card_radius) / ctx.resources.displayMetrics.density
-        listOf(b.cardSpeed, b.cardClock, b.cardBt, b.cardRadio, b.cardCar, b.dock).forEach { glass.attach(it, radius) }
+        listOf(b.cardSpeed, b.cardClock, b.cardBt, b.cardRadio, b.cardCar, b.dock).forEach {
+            glass.attach(it, radius)
+            it.elevation = 3f * ctx.resources.displayMetrics.density
+        }
         if (!mapEmbedded) {
             glass.attach(b.cardMap, radius)
             b.mapPlaceholder.visibility = View.VISIBLE
@@ -270,23 +274,33 @@ class Dashboard(
         b.speedGauge.maxValue = prefs.gaugeMax.toFloat()
         b.speedGauge.colors = accent.gauge
 
-        // Cajón de apps: velo del color del fondo elegido (no morado fijo)
-        b.drawer.setBackgroundColor((bgStyle.bgStart and 0x00FFFFFF) or 0xF2000000.toInt())
+        // Fondo opaco para que las tarjetas no se transparenten entre los iconos.
+        b.drawer.background = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            bgStyle.gradient.map { it or android.graphics.Color.BLACK }.toIntArray(),
+        )
 
         // Marco del mapa: trazo fino del acento (contrasta con las calles) + resplandor exterior.
         val d = ctx.resources.displayMetrics.density
         b.cardMap.foreground = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = ctx.resources.getDimension(R.dimen.card_radius)
             setColor(0)
-            setStroke(maxOf(1, (2f * d).toInt()), accent.end)
+            setStroke(maxOf(1, d.toInt()), accent.end)
         }
         wallpaper.setHoleGlow(accent.end)
 
-        b.mapCenter.background = android.graphics.drawable.RippleDrawable(
-            android.content.res.ColorStateList.valueOf(0x40FFFFFF),
-            accent.pill(0f, oval = true),
-            null,
+        // Solo se reduce el fondo a 68 dp. Los 96 dp completos reciben toques en updateHole().
+        b.mapCenter.background = android.graphics.drawable.InsetDrawable(
+            android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x40FFFFFF),
+                accent.pill(0f, oval = true),
+                null,
+            ),
+            (14 * d).toInt(),
         )
+        // InsetDrawable reemplaza el padding del XML al asignar el fondo en Android 8.
+        val gpsPadding = (30 * d).toInt()
+        b.mapCenter.setPadding(gpsPadding, gpsPadding, gpsPadding, gpsPadding)
 
         // Efectos visuales
         b.skyBadge.night = night
@@ -322,7 +336,7 @@ class Dashboard(
 
     // ---------- Computadora de viaje / alerta ----------
 
-    private val dashboardCar by lazy { com.carlight.launcher.car.CarData(ctx) }
+    private val dashboardCar by lazy { CarData(ctx) }
     private var displayedKm = -1
     private val tripListener: () -> Unit = {
         renderTrip()
@@ -383,14 +397,14 @@ class Dashboard(
         val odo = car.odometerKm
         b.carOdometer.text = "%,d km".format(odo).replace(',', '.')
         // Fracción consumida del intervalo (km o tiempo, lo que esté más cerca)
-        fun used(i: com.carlight.launcher.car.CarData.Item): Float {
+        fun used(i: CarData.Item): Float {
             val byKm = i.kmLeft(odo)?.let { 1f - it.toFloat() / i.everyKm } ?: 0f
             val period = if (i.isMonthly) 365f else i.everyMonths * 30.4f
             val byTime = i.daysLeft()?.takeIf { period > 0f }?.let { 1f - it / period } ?: 0f
             return maxOf(byKm, byTime).coerceIn(0f, 1f)
         }
         car.items().filterNot { it.needsBeltSetup }
-            .sortedWith(compareByDescending<com.carlight.launcher.car.CarData.Item> { it.status(odo) }
+            .sortedWith(compareByDescending<CarData.Item> { it.status(odo) }
                 .thenByDescending { used(it) }).take(3).forEach { item ->
             val status = item.status(odo)
             val color = when (status) { 2 -> 0xFFEF4444.toInt(); 1 -> 0xFFF59E0B.toInt(); else -> accent.end }
@@ -403,13 +417,28 @@ class Dashboard(
                 days != null -> "$days días"
                 else -> ""
             }
-            val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
+            val row = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val icon = when (item.id) {
+                CarData.OIL -> R.drawable.ic_service_oil
+                CarData.GEARBOX -> R.drawable.ic_service_gear
+                CarData.BELT -> R.drawable.ic_service_belt
+                else -> R.drawable.ic_service_calendar
+            }
+            val size = (16 * d).toInt()
+            row.addView(android.widget.ImageView(ctx).apply {
+                setImageResource(icon)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, android.widget.LinearLayout.LayoutParams(size, size).apply { marginEnd = (5 * d).toInt() })
             row.addView(android.widget.TextView(ctx).apply {
                 text = when (item.id) {
-                    com.carlight.launcher.car.CarData.OIL -> ctx.getString(R.string.car_motor_short)
-                    com.carlight.launcher.car.CarData.BELT -> ctx.getString(R.string.car_belt_short)
+                    CarData.OIL -> ctx.getString(R.string.car_motor_short)
+                    CarData.BELT -> ctx.getString(R.string.car_belt_short)
                     else -> item.name
                 }
+                contentDescription = item.name
                 includeFontPadding = false
                 setPaddingRelative(0, 0, (5 * d).toInt(), 0)
                 textSize = 14f

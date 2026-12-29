@@ -9,6 +9,6 @@ package com.carlight.launcher.ui.glass
 enum class GlassLevel(val label: String, val clarity: Float, val tint: Float, val highlight: Float) {
     SOLID("Sólido", 0f, 1.7f, 1f),
     NORMAL("Normal", 0f, 1f, 1f),
-    TRANSPARENT("Transparente", 0.35f, 0.55f, 0.8f),
-    CRYSTAL("Cristal", 0.7f, 0.3f, 0.6f),
+    TRANSPARENT("Transparente", 0.25f, 0.72f, 0.8f),
+    CRYSTAL("Cristal", 0.48f, 0.48f, 0.6f),
 }
