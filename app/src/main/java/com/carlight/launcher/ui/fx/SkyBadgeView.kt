@@ -1,6 +1,7 @@
 package com.carlight.launcher.ui.fx
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -45,6 +46,51 @@ class SkyBadgeView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
         quadTo(-0.12f, -0.12f, 0f, -1f)
     }
 
+    // Partes independientes de 40 px en la TS7. Los degradados y trazados se
+    // rasterizan una vez, y cada actualización solo transforma las texturas.
+    private val texturePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private fun layer(draw: Canvas.() -> Unit): Bitmap {
+        val bitmap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        bitmap.density = Bitmap.DENSITY_NONE
+        Canvas(bitmap).draw()
+        return bitmap
+    }
+
+    private val sunLayer by lazy {
+        layer {
+            translate(20f, 20f)
+            paint.shader = sunGlow
+            drawCircle(0f, 0f, 20f, paint)
+            paint.shader = sun
+            drawCircle(0f, 0f, 10.5f, paint)
+        }
+    }
+    private val rayLayer by lazy {
+        layer {
+            translate(20f, 20f)
+            paint.shader = null
+            paint.color = 0xFFFFA51C.toInt()
+            repeat(8) {
+                drawRoundRect(-1.25f, -18.5f, 1.25f, -13.5f, 1.25f, 1.25f, paint)
+                rotate(45f)
+            }
+        }
+    }
+    private val cloudLayer by lazy {
+        layer {
+            paint.shader = cloudFill
+            drawPath(cloud, paint)
+        }
+    }
+    private val moonLayer by lazy {
+        layer {
+            paint.shader = moonGlow
+            drawCircle(18f, 20f, 18f, paint)
+            paint.shader = moonFill
+            drawPath(moon, paint)
+        }
+    }
+
     fun update(minutes: Int, dayStart: Int, nightStart: Int, animate: Boolean) {
         val next = when {
             minutes !in dayStart until nightStart -> Scene.NIGHT
@@ -70,37 +116,20 @@ class SkyBadgeView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
             canvas.save()
             canvas.translate(if (morning) 16f else 20f, if (morning) 16f else 20f)
             if (morning) canvas.scale(0.82f, 0.82f)
-            paint.shader = sunGlow
-            canvas.drawCircle(0f, 0f, 20f, paint)
-            paint.shader = sun
-            canvas.drawCircle(0f, 0f, 10.5f, paint)
-            paint.shader = null
-            paint.color = 0xFFFFA51C.toInt()
+            canvas.drawBitmap(sunLayer, -20f, -20f, texturePaint)
             canvas.rotate((time % 24000L) * 360f / 24000f)
-            repeat(8) {
-                canvas.drawRoundRect(-1.25f, -18.5f, 1.25f, -13.5f, 1.25f, 1.25f, paint)
-                canvas.rotate(45f)
-            }
+            canvas.drawBitmap(rayLayer, -20f, -20f, texturePaint)
             canvas.restore()
             if (morning) {
                 canvas.translate(4.5f * sin(phase).toFloat(), 0.8f * sin(phase * 2).toFloat())
-                paint.shader = cloudFill
-                canvas.drawPath(cloud, paint)
+                canvas.drawBitmap(cloudLayer, 0f, 0f, texturePaint)
             }
         }
         canvas.restore()
-        // Solo se programa otro dibujo mientras el panel esté visible.
-        if (moving) postInvalidateDelayed(80L)
     }
 
     private fun drawMoon(canvas: Canvas, phase: Double) {
-        canvas.save()
-        canvas.translate(0f, 1.6f * sin(phase).toFloat())
-        paint.shader = moonGlow
-        canvas.drawCircle(18f, 20f, 18f, paint)
-        paint.shader = moonFill
-        canvas.drawPath(moon, paint)
-        canvas.restore()
+        canvas.drawBitmap(moonLayer, 0f, 1.6f * sin(phase).toFloat(), texturePaint)
         paint.shader = null
         paint.color = 0xFFFFCF59.toInt()
         sparkle(canvas, 29f, 9f, 4f, phase * 2)
