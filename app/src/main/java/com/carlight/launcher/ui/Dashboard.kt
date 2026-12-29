@@ -113,6 +113,7 @@ class Dashboard(
             b.mapPlaceholder.setText(R.string.map_tap_to_open)
             b.mapHole.setOnClickListener { launching(); callbacks.onMapFullscreen() }
             b.mapReload.visibility = View.GONE
+            b.mapDivider.visibility = View.GONE
             b.mapCenter.visibility = View.GONE
         }
         b.mapCenter.setOnClickListener {
@@ -277,9 +278,15 @@ class Dashboard(
         b.cardMap.foreground = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = ctx.resources.getDimension(R.dimen.card_radius)
             setColor(0)
-            setStroke(maxOf(1, (1.5f * d).toInt()), accent.end)
+            setStroke(maxOf(1, (2f * d).toInt()), accent.end)
         }
         wallpaper.setHoleGlow(accent.end)
+
+        b.mapCenter.background = android.graphics.drawable.RippleDrawable(
+            android.content.res.ColorStateList.valueOf(0x40FFFFFF),
+            accent.pill(0f, oval = true),
+            null,
+        )
 
         // Efectos visuales
         b.skyBadge.night = night
@@ -356,7 +363,7 @@ class Dashboard(
 
     // ---------- Recordatorio de mantenimiento ----------
 
-    /** Tarjeta "Mi auto": kilometraje + los 2 recordatorios más urgentes con barra de progreso. */
+    /** Tarjeta "Mi auto": kilometraje + los 3 recordatorios más urgentes con barra de progreso. */
     private fun renderCarReminder() {
         b.cardCar.setOnClickListener { launching(); callbacks.onOpenCar() }
         val car = dashboardCar
@@ -384,7 +391,7 @@ class Dashboard(
         }
         car.items().filterNot { it.needsBeltSetup }
             .sortedWith(compareByDescending<com.carlight.launcher.car.CarData.Item> { it.status(odo) }
-                .thenByDescending { used(it) }).take(2).forEach { item ->
+                .thenByDescending { used(it) }).take(3).forEach { item ->
             val status = item.status(odo)
             val color = when (status) { 2 -> 0xFFEF4444.toInt(); 1 -> 0xFFF59E0B.toInt(); else -> accent.end }
             val kmLeft = item.kmLeft(odo)
@@ -398,7 +405,13 @@ class Dashboard(
             }
             val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
             row.addView(android.widget.TextView(ctx).apply {
-                text = if (item.isBelt) "Banda distribución" else item.name
+                text = when (item.id) {
+                    com.carlight.launcher.car.CarData.OIL -> ctx.getString(R.string.car_motor_short)
+                    com.carlight.launcher.car.CarData.BELT -> ctx.getString(R.string.car_belt_short)
+                    else -> item.name
+                }
+                includeFontPadding = false
+                setPaddingRelative(0, 0, (5 * d).toInt(), 0)
                 textSize = 14f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -406,8 +419,13 @@ class Dashboard(
             }, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(android.widget.TextView(ctx).apply {
                 text = detail
+                includeFontPadding = false
                 textSize = 13f
-                setTextColor(if (status > 0) color else ctx.getColor(R.color.text_secondary))
+                setTextColor(ctx.getColor(when (status) {
+                    2 -> R.color.car_due_text
+                    1 -> R.color.car_near_text
+                    else -> R.color.text_secondary
+                }))
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
             })
             list.addView(row, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -418,7 +436,7 @@ class Dashboard(
                 progressTintList = android.content.res.ColorStateList.valueOf(color)
                 progressBackgroundTintList = android.content.res.ColorStateList.valueOf(ctx.getColor(R.color.gauge_track))
             }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (6 * d).toInt()).apply {
-                topMargin = (4 * d).toInt()
+                topMargin = (2 * d).toInt()
             })
         }
     }

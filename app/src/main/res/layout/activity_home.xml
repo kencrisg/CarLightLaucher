@@ -44,7 +44,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:columnCount="2"
-                    android:paddingHorizontal="@dimen/inset"
+                    android:paddingHorizontal="@dimen/home_inset"
                     android:paddingVertical="14dp"
                     android:rowCount="2"
                     android:visibility="gone">
@@ -84,13 +84,13 @@
                     android:layout_height="match_parent"
                     android:gravity="center_vertical|start"
                     android:orientation="horizontal"
-                    android:paddingStart="@dimen/inset">
+                    android:paddingStart="@dimen/home_inset">
 
                 <com.carlight.launcher.ui.fx.SkyBadgeView
                     android:id="@+id/skyBadge"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:layout_marginEnd="12dp" />
+                    android:layout_marginEnd="8dp" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -108,7 +108,7 @@
                         android:includeFontPadding="false"
                         android:letterSpacing="-0.02"
                         android:textColor="@color/text_primary"
-                        android:textSize="44sp" />
+                        android:textSize="39sp" />
 
                     <TextClock
                         android:id="@+id/clockDate"
@@ -152,7 +152,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/inset"
+                    android:layout_marginHorizontal="@dimen/home_inset"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -163,6 +163,8 @@
 
                     <TextView
                         style="@style/SourceLabel"
+                        android:layout_marginStart="7dp"
+                        android:letterSpacing="0.05"
                         android:text="@string/bt_label" />
 
                     <com.carlight.launcher.ui.fx.EqBarsView
@@ -173,6 +175,8 @@
 
                     <TextView
                         android:id="@+id/btDemo"
+                        android:layout_marginStart="5dp"
+                        android:paddingHorizontal="5dp"
                         style="@style/DemoBadge" />
                 </LinearLayout>
 
@@ -184,12 +188,12 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="11dp"
-                    android:layout_marginEnd="@dimen/inset"
+                    android:layout_marginStart="5dp"
+                    android:layout_marginEnd="@dimen/home_inset"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <!-- 64 dp con resplandor: el disco visible empieza ~7 dp adentro → borde en 18 dp -->
+                    <!-- 64 dp con resplandor: el disco visible empieza ~7 dp adentro → borde en 12 dp -->
                     <com.carlight.launcher.ui.fx.DiscView
                         android:id="@+id/btDisc"
                         android:layout_width="64dp"
@@ -327,7 +331,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
-                android:layout_margin="10dp"
+                android:layout_margin="14dp"
+                android:background="@drawable/bg_map_controls"
+                android:elevation="5dp"
                 android:orientation="vertical">
 
                 <ImageButton
@@ -336,20 +342,33 @@
                     android:contentDescription="@string/cd_map_fullscreen"
                     android:src="@drawable/ic_fullscreen" />
 
+                <View
+                    android:id="@+id/mapDivider"
+                    android:layout_width="26dp"
+                    android:layout_height="1dp"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@color/fab_stroke" />
+
                 <ImageButton
                     android:id="@+id/mapReload"
                     style="@style/MapFab"
-                    android:layout_marginTop="8dp"
                     android:contentDescription="@string/cd_map_reload"
                     android:src="@drawable/ic_refresh" />
 
-                <ImageButton
-                    android:id="@+id/mapCenter"
-                    style="@style/MapFab"
-                    android:layout_marginTop="8dp"
-                    android:contentDescription="@string/cd_map_center"
-                    android:src="@drawable/ic_my_position" />
             </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/mapCenter"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="16dp"
+                android:contentDescription="@string/cd_map_center"
+                android:elevation="7dp"
+                android:padding="13dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_my_position"
+                android:tint="@android:color/white" />
         </FrameLayout>
 
         <!-- ================= DERECHA ================= -->
@@ -372,7 +391,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/inset"
+                    android:layout_marginHorizontal="@dimen/home_inset"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
@@ -398,7 +417,7 @@
                 <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/inset"
+                    android:layout_marginHorizontal="@dimen/home_inset"
                     android:baselineAligned="true"
                     android:orientation="horizontal">
 
@@ -409,7 +428,7 @@
                         android:fontFamily="sans-serif-light"
                         android:includeFontPadding="false"
                         android:textColor="@color/text_primary"
-                        android:textSize="44sp" />
+                        android:textSize="39sp" />
 
                     <TextView
                         android:id="@+id/radioUnit"
@@ -424,7 +443,7 @@
                 <TextView
                     android:id="@+id/radioSub"
                     style="@style/MediaSubtitle"
-                    android:layout_marginHorizontal="@dimen/inset" />
+                    android:layout_marginHorizontal="@dimen/home_inset" />
 
                 <com.carlight.launcher.ui.fx.FreqDialView
                     android:id="@+id/radioDial"
@@ -478,7 +497,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:orientation="vertical"
-                android:paddingHorizontal="@dimen/inset"
+                android:paddingHorizontal="@dimen/home_inset"
                 android:paddingTop="14dp"
                 android:paddingBottom="10dp">
 
