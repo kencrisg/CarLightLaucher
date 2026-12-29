@@ -9,7 +9,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import com.carlight.launcher.R
@@ -31,15 +30,56 @@ class WallpaperHoleDrawable(
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     private var bitmap: Bitmap? = null
     private val holePath = Path()
-    private val holeRect = RectF()
+    private val holeRect = Rect()
     private var radius = 0f
     private var glowColor = 0
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val glowRect = RectF()
+    var glowStrength = 1f
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidateSelf()
+        }
+    private val glowWidth = res.getDimensionPixelSize(R.dimen.gap)
+    private val glowPaint = Paint()
+    private var halo: Bitmap? = null
+    private val patches = ArrayList<Pair<Rect, Rect>>(8)
+
+    // Una textura pequeña (69 × 69 en la TS7). Se estiran los lados sin deformar las esquinas.
+    private fun prepareHalo() {
+        patches.clear()
+        if (glowColor == 0 || holeRect.isEmpty) return
+        val edge = glowWidth + radius.toInt()
+        val size = 2 * edge + 1
+        val texture = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(texture)
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+            color = glowColor
+        }
+        for (i in 0 until glowWidth) {
+            val offset = i + 0.5f
+            val t = 1f - offset / glowWidth
+            val inset = glowWidth - offset
+            stroke.alpha = (255f * t * t).toInt()
+            canvas.drawRoundRect(inset, inset, size - inset, size - inset, radius + offset, radius + offset, stroke)
+        }
+        halo = texture
+        val src = intArrayOf(0, edge, edge + 1, size)
+        val outer = Rect(holeRect).apply { inset(-glowWidth, -glowWidth) }
+        val x = intArrayOf(outer.left, outer.left + edge, outer.right - edge, outer.right)
+        val y = intArrayOf(outer.top, outer.top + edge, outer.bottom - edge, outer.bottom)
+        for (j in 0..2) for (i in 0..2) {
+            if (i == 1 && j == 1) continue
+            patches.add(Rect(src[i], src[j], src[i + 1], src[j + 1]) to Rect(x[i], y[j], x[i + 1], y[j + 1]))
+        }
+    }
 
     /** Halo suave del color dado alrededor del hueco (por fuera), para separar el mapa del panel. */
     fun setHoleGlow(color: Int) {
+        if (glowColor == color) return
         glowColor = color
+        prepareHalo()
         invalidateSelf()
     }
 
@@ -50,14 +90,17 @@ class WallpaperHoleDrawable(
 
     /** Hueco con las esquinas redondeadas (la tarjeta del mapa es todo hueco). */
     fun setHole(r: Rect?, radiusPx: Float) {
+        if (r == holeRect && radius == radiusPx) return
         holePath.reset()
         if (r == null || r.isEmpty) {
             holeRect.setEmpty()
         } else {
             holeRect.set(r)
             radius = radiusPx
-            holePath.addRoundRect(holeRect, radius, radius, Path.Direction.CW)
+            holePath.addRoundRect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat(),
+                radius, radius, Path.Direction.CW)
         }
+        prepareHalo()
         invalidateSelf()
     }
 
@@ -74,15 +117,11 @@ class WallpaperHoleDrawable(
             if (paint.shader == null) onBoundsChange(bounds)
             canvas.drawRect(bounds, paint)
         }
-        // Halo: anillos concéntricos que se desvanecen hacia afuera (dibujados fuera del hueco).
-        if (glowColor != 0 && !holeRect.isEmpty) {
-            // Halo discreto: 3 anillos de 1 px que se desvanecen.
-            glowPaint.strokeWidth = 1f
-            for (i in 1..3) {
-                val off = i.toFloat()
-                glowRect.set(holeRect.left - off, holeRect.top - off, holeRect.right + off, holeRect.bottom + off)
-                glowPaint.color = ((70 - i * 20) shl 24) or (glowColor and 0x00FFFFFF)
-                canvas.drawRoundRect(glowRect, radius + off, radius + off, glowPaint)
+        halo?.let { texture ->
+            glowPaint.alpha = (180f * glowStrength).toInt().coerceIn(0, 255)
+            for (i in patches.indices) {
+                val (src, dst) = patches[i]
+                canvas.drawBitmap(texture, src, dst, glowPaint)
             }
         }
         canvas.restoreToCount(save)

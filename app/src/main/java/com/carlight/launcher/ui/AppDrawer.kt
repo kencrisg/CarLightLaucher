@@ -23,6 +23,8 @@ class AppDrawer(
     private val iconPx = b.root.resources.getDimensionPixelSize(R.dimen.app_icon)
     private val adapter = Adapter()
     private val prefs = Prefs(b.root.context)
+    private val motion = Motion(prefs.effects)
+    private var closing = false
     private val iconStyle = prefs.iconStyle
     private val accent = Accent.current(prefs)
 
@@ -31,9 +33,10 @@ class AppDrawer(
     init {
         b.drawerGrid.adapter = adapter
         b.drawerGrid.setOnItemClickListener { _, _, pos, _ ->
+            if (closing) return@setOnItemClickListener
             val entry = adapter.getItem(pos)
             val cb = pickCallback
-            hide()
+            hide(immediate = true)
             if (cb != null) cb(entry) else onLaunch(entry)
         }
         b.drawerClose.setOnClickListener { hide() }
@@ -43,8 +46,20 @@ class AppDrawer(
 
     fun showPicker(cb: (AppEntry) -> Unit) = show(R.string.drawer_pick_title, cb)
 
-    fun hide() {
+    fun hide(immediate: Boolean = false) {
+        if (!isOpen || (closing && !immediate)) return
         pickCallback = null
+        b.drawer.clearAnimation()
+        b.drawer.animate().cancel()
+        if (!immediate && motion.enabled) {
+            closing = true
+            b.drawer.animate().alpha(0f).translationY(12f * b.root.resources.displayMetrics.density)
+                .setDuration(160).withEndAction { finishHide() }.start()
+        } else finishHide()
+    }
+
+    private fun finishHide() {
+        closing = false
         b.drawer.visibility = View.GONE
         onVisibilityChanged(false)
     }
@@ -55,10 +70,13 @@ class AppDrawer(
         pickCallback = cb
         b.drawerTitle.setText(title)
         b.drawerGrid.setSelection(0)
-        b.drawer.alpha = 0f
+        b.drawer.animate().cancel()
+        closing = false
+        b.drawer.translationY = 0f
+        b.drawer.alpha = 1f
         b.drawer.visibility = View.VISIBLE
         onVisibilityChanged(true)
-        b.drawer.animate().alpha(1f).setDuration(140).start()
+        if (motion.enabled) b.drawer.enter(220, dy = 12f)
     }
 
     private inner class Adapter : BaseAdapter() {

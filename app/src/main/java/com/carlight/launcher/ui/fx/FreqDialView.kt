@@ -23,6 +23,7 @@ class FreqDialView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private var accent = 0xFFB26BFF.toInt()
     private var shown = -1f
+    private var requested = -1f
     private var anim: ValueAnimator? = null
 
     fun setAccent(color: Int) {
@@ -34,6 +35,8 @@ class FreqDialView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
     /** @param freq ×10 (1015 = 101.5 MHz); null = sin dato. */
     fun setFrequency(freq: Int?) {
         val target = freq?.toFloat() ?: -1f
+        if (target == requested) return
+        requested = target
         anim?.cancel()
         if (shown < 0f || target < 0f) {
             shown = target
@@ -73,6 +76,11 @@ class FreqDialView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
             needle.strokeCap = Paint.Cap.ROUND
             c.drawLine(nx, base - h * 0.5f, nx, base + h * 0.02f, needle)
         }
+    }
+
+    override fun onDetachedFromWindow() {
+        anim?.end()
+        super.onDetachedFromWindow()
     }
 
     private companion object {

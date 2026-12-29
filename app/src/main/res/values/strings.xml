@@ -70,9 +70,10 @@
     <string name="set_wallpaper_city">Mostrar</string>
     <string name="set_wallpaper_plain">Ocultar</string>
     <string name="set_effects">Efectos visuales</string>
+    <string name="set_effects_elegant">Elegante</string>
     <string name="set_effects_full">Completos</string>
     <string name="set_effects_min">Mínimos</string>
-    <string name="set_effects_hint">Completos: disco que gira y ecualizador animado mientras suena la música.</string>
+    <string name="set_effects_hint">Mínimos conserva los indicadores esenciales. Elegante añade transiciones y respuesta al toque. Completos incluye la entrada del panel, el halo del mapa, el disco y el ecualizador animados.</string>
     <string name="set_speed_unit">Velocidad</string>
     <string name="set_gauge_max">Escala del velocímetro</string>
     <string name="set_clock">Formato de hora</string>
@@ -159,9 +160,9 @@
     <string name="car_overdue">fecha vencida</string>
     <string name="car_done">Hecho</string>
     <string name="car_done_toast">%1$s registrado</string>
-    <string name="car_every_km">Cada cuántos km (0 = no usar)</string>
+    <string name="car_invalid_months">Ingresa los meses o 0 para desactivar el plazo</string>
     <string name="car_every_months">Cada cuántos meses (0 = no usar)</string>
-    <string name="car_interval_msg">Lo que llegue primero: km o meses.</string>
+    <string name="car_interval_msg">El aviso se activa al alcanzar los km o los meses, lo que ocurra primero. Usa 0 para desactivar uno de los dos.</string>
     <string name="car_save">Guardar</string>
     <string name="car_need_odometer">Primero ingresa el kilometraje actual en Mantenimiento.</string>
     <string name="car_go_odometer">Ir a Mantenimiento</string>
@@ -184,7 +185,7 @@
     <string name="car_reminder_chip">%1$s · %2$s</string>
     <string name="car_setup">Toca para ingresar el kilometraje y activar los recordatorios</string>
     <string name="car_all_ok">Todo al día</string>
-    <string name="car_reminders_hint2">Toca un recordatorio para cambiar cada cuántos km o meses se hace (o el mes de la matriculación). Verde: al día · Ámbar: se acerca · Rojo: vencido.</string>
+    <string name="car_reminders_hint2">Toca un recordatorio para editar el kilometraje del último cambio y su duración, o el mes de matriculación. Verde: al día · Ámbar: se acerca · Rojo: vencido.</string>
     <string name="car_pick_month">¿En qué mes te toca matricular?</string>
     <string name="car_pick_month_hint">Toca para elegir el mes</string>
     <string name="car_plate_in">En %1$s · en %2$d días</string>
@@ -214,4 +215,16 @@
     <string name="mic_test">Prueba del micrófono</string>
     <string name="mic_open">Micrófono y llamadas</string>
     <string name="gps_waiting_map">Buscando señal GPS…\nEl mapa se abrirá en tu ubicación.</string>
+    <string name="cd_map_center">Centrar mapa en mi ubicación</string>
+    <string name="map_center_failed">No se pudo pulsar Mi ubicación. Revisa Organic Maps y el servicio de accesibilidad.</string>
+    <string name="car_change_last">Kilometraje del último cambio</string>
+    <string name="car_change_interval">Duración en km</string>
+    <string name="belt_help">Ingresa el kilometraje del tablero cuando cambiaste la banda y cuánto dura en km. Por ejemplo, 50000.</string>
+    <string name="car_change_invalid_last">Ingresa entre 0 y %1$d km</string>
+    <string name="car_change_invalid_interval">Ingresa una duración válida mayor que cero</string>
+    <string name="belt_setup">Toca para registrar el último cambio</string>
+    <string name="car_change_next">Próximo cambio a los %1$s</string>
+    <string name="belt_due">Cambio pendiente desde los %1$s</string>
+    <string name="car_motor_short">Aceite motor</string>
+    <string name="car_belt_short">Distribución</string>
 </resources>

@@ -23,6 +23,7 @@ import com.carlight.launcher.R
 import com.carlight.launcher.overlay.ForegroundWatcher
 import com.carlight.launcher.prefs.Prefs
 import com.carlight.launcher.prefs.SpeedUnit
+import com.carlight.launcher.prefs.Effects
 import com.carlight.launcher.prefs.NightTrigger
 import com.carlight.launcher.night.HeadlightDetector
 import com.carlight.launcher.night.NightController
@@ -118,6 +119,7 @@ class SettingsActivity : Activity() {
     // ---------------------------------------------------------------- navegación
 
     private fun show(cat: Category) {
+        val switching = current != cat && content.isLaidOut
         current = cat
         renderNav()
         content.removeAllViews()
@@ -131,6 +133,7 @@ class SettingsActivity : Activity() {
             Category.PANEL -> panel()
             Category.SYSTEM -> system()
         }
+        if (switching && Motion(prefs.effects).enabled) content.enter(200, dy = 6f)
     }
 
     private fun renderNav() {
@@ -196,8 +199,8 @@ class SettingsActivity : Activity() {
         }
 
         label(R.string.set_effects)
-        segmented(listOf(R.string.set_effects_full, R.string.set_effects_min), if (prefs.effects) 0 else 1) {
-            prefs.effects = it == 0
+        segmented(listOf(R.string.set_effects_min, R.string.set_effects_elegant, R.string.set_effects_full), prefs.effects.ordinal) {
+            prefs.effects = Effects.entries[it]
             recreate()
         }
         hint(R.string.set_effects_hint)
@@ -358,6 +361,10 @@ class SettingsActivity : Activity() {
         label(R.string.car_reminders)
         val odo = car.odometerKm
         car.items().forEach { item ->
+            if (item.needsBeltSetup) {
+                maintenanceRow(item, getString(R.string.belt_setup), 0)
+                return@forEach
+            }
             if (item.isMonthly) {
                 val days = item.daysLeft()
                 val detail = when {
@@ -370,6 +377,7 @@ class SettingsActivity : Activity() {
                 return@forEach
             }
             val parts = mutableListOf<String>()
+            if (item.everyKm > 0) parts += getString(R.string.car_change_next, km(item.lastKm + item.everyKm))
             item.kmLeft(odo)?.let { parts += if (it > 0) getString(R.string.car_in_km, km(it)) else getString(R.string.car_overdue_km, km(-it)) }
             item.daysLeft()?.let { parts += if (it > 0) getString(R.string.car_in_days, it) else getString(R.string.car_overdue) }
             maintenanceRow(item, parts.joinToString(" · "), item.status(odo))
@@ -449,12 +457,14 @@ class SettingsActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             background = getDrawable(R.drawable.bg_segment)
             setPadding(px(14), px(8), px(8), px(8))
-            setOnClickListener { if (item.isMonthly) monthDialog(item) else intervalDialog(item) }
+            setOnClickListener {
+                if (item.isMonthly) monthDialog(item) else maintenanceDialog(item)
+            }
         }
         row.addView(View(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(when (status) { 2 -> 0xFFEF4444.toInt(); 1 -> 0xFFF59E0B.toInt(); else -> 0xFF22C55E.toInt() })
+                setColor(if (item.needsBeltSetup) getColor(R.color.text_secondary) else when (status) { 2 -> 0xFFEF4444.toInt(); 1 -> 0xFFF59E0B.toInt(); else -> 0xFF22C55E.toInt() })
             }
         }, LinearLayout.LayoutParams(px(12), px(12)))
         val texts = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -471,6 +481,7 @@ class SettingsActivity : Activity() {
         })
         row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = px(14) })
         row.addView(TextView(this).apply {
+            visibility = if (item.needsBeltSetup) View.GONE else View.VISIBLE
             setText(R.string.car_done)
             gravity = Gravity.CENTER
             textSize = 15f
@@ -530,19 +541,47 @@ class SettingsActivity : Activity() {
             .show()
     }
 
-    private fun intervalDialog(item: com.carlight.launcher.car.CarData.Item) {
-        val kmIn = input(R.string.car_every_km, item.everyKm.toDouble(), false)
-        val moIn = input(R.string.car_every_months, item.everyMonths.toDouble(), false)
-        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+    private fun maintenanceDialog(item: com.carlight.launcher.car.CarData.Item) {
+        val last = input(R.string.car_change_last, item.lastKm.takeUnless { item.needsBeltSetup }?.toDouble(), false)
+        val interval = input(R.string.car_change_interval, item.everyKm.takeUnless { item.needsBeltSetup }?.toDouble(), false)
+        fun caption(id: Int) = TextView(this).apply { setText(id) }
+        val box = dialogBox(caption(R.string.car_change_last), last, caption(R.string.car_change_interval), interval)
+        val months = if (item.isBelt) null else input(R.string.car_every_months, item.everyMonths.toDouble(), false)
+        if (months != null) {
+            box.addView(caption(R.string.car_every_months))
+            box.addView(months)
+        }
+        val dialog = android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(item.name)
-            .setMessage(R.string.car_interval_msg)
-            .setView(dialogBox(kmIn, moIn))
-            .setPositiveButton(R.string.car_save) { _, _ ->
-                car.updateInterval(item.id, parse(kmIn)?.toInt() ?: item.everyKm, parse(moIn)?.toInt() ?: item.everyMonths)
-                show(Category.MAINTENANCE)
-            }
+            .setMessage(if (item.isBelt) R.string.belt_help else R.string.car_interval_msg)
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.car_save, null)
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val km = last.text.toString().toIntOrNull()
+            val duration = interval.text.toString().toIntOrNull()
+            val period = if (months == null) 0 else months.text.toString().toIntOrNull()
+            when {
+                km == null || km !in 0..car.odometerKm -> {
+                    last.requestFocus()
+                    last.error = getString(R.string.car_change_invalid_last, car.odometerKm)
+                }
+                period == null || period < 0 -> {
+                    months?.requestFocus()
+                    months?.error = getString(R.string.car_invalid_months)
+                }
+                duration == null || duration !in 0..(Int.MAX_VALUE - km) || (duration == 0 && period == 0) -> {
+                    interval.requestFocus()
+                    interval.error = getString(R.string.car_change_invalid_interval)
+                }
+                else -> {
+                    car.updateMaintenance(item.id, km, duration, period)
+                    dialog.dismiss()
+                    show(Category.MAINTENANCE)
+                }
+            }
+        }
     }
 
     private fun fillDialog() {

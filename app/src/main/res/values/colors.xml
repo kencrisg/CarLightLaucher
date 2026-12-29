@@ -31,4 +31,6 @@
     <color name="fab_bg">#EBFFFFFF</color>
     <color name="fab_stroke">#331B2440</color>
     <color name="icon_tile">#1F1B2440</color>
+    <color name="car_due_text">#AC2026</color>
+    <color name="car_near_text">#8C4800</color>
 </resources>

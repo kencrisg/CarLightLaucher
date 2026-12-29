@@ -110,6 +110,11 @@ class GlassDrawable(
         )
     }
 
+    override fun getOutline(outline: android.graphics.Outline) {
+        outline.setRoundRect(bounds, radius)
+        outline.alpha = 0.48f
+    }
+
     override fun draw(canvas: Canvas) {
         if (sharpShader != null) canvas.drawPath(path, sharpPaint)
         if (shader != null) canvas.drawPath(path, blurPaint)

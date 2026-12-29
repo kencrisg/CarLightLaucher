@@ -9,12 +9,11 @@ import android.view.View
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** Ecualizador animado (4 barras) mientras suena la música. ~15 fps, solo al sonar. */
+/** Ecualizador animado (4 barras) mientras suena la música. Comparte el reloj de animación del disco. */
 class EqBarsView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) : View(ctx, attrs) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val bar = RectF()
-    private var playing = false
     var animate = true
     private var t = 0f
 
@@ -23,9 +22,8 @@ class EqBarsView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         invalidate()
     }
 
-    fun setPlaying(p: Boolean) {
-        playing = p
-        visibility = if (p) VISIBLE else INVISIBLE
+    fun advance(elapsedMs: Long) {
+        t += elapsedMs / 300f
         invalidate()
     }
 
@@ -40,10 +38,6 @@ class EqBarsView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             val x = i * (bw + gap)
             bar.set(x, height - bh, x + bw, height.toFloat())
             c.drawRoundRect(bar, rad, rad, paint)
-        }
-        if (playing && animate) {
-            t += 0.22f
-            postInvalidateDelayed(66)
         }
     }
 }

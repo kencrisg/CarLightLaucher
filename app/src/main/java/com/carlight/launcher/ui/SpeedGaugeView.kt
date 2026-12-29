@@ -60,11 +60,17 @@ class SpeedGaugeView @JvmOverloads constructor(
 
     /** @param value velocidad YA convertida a la unidad mostrada. */
     fun setSpeed(value: Int?, statusText: String) {
+        if (speed == value && status == statusText) return
         val kmh = value
         status = statusText
         speed = kmh
         val target = (kmh ?: 0).toFloat().coerceIn(0f, maxValue)
         animator?.cancel()
+        if (shown == target || !isShown) {
+            shown = target
+            invalidate()
+            return
+        }
         animator = ValueAnimator.ofFloat(shown, target).apply {
             duration = 600
             interpolator = DecelerateInterpolator()
@@ -137,7 +143,7 @@ class SpeedGaugeView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        animator?.cancel()
+        animator?.end()
         super.onDetachedFromWindow()
     }
 

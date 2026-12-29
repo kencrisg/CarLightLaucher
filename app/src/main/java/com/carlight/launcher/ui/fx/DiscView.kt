@@ -1,7 +1,5 @@
 package com.carlight.launcher.ui.fx
 
-import android.animation.ObjectAnimator
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,7 +9,6 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
-import android.view.animation.LinearInterpolator
 import com.carlight.launcher.R
 import kotlin.math.min
 
@@ -23,7 +20,6 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 
     private var accentStart = 0xFF6D5BFF.toInt()
     private var accentEnd = 0xFFB26BFF.toInt()
-    var animate = true
 
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -33,11 +29,8 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private val label = Paint(Paint.ANTI_ALIAS_FLAG)
     private val note = ctx.getDrawable(R.drawable.glyph_music)!!.mutate().apply { setTint(Color.WHITE) }
 
-    private val spin = ObjectAnimator.ofFloat(this, ROTATION, 0f, 360f).apply {
-        duration = 7000
-        repeatCount = ValueAnimator.INFINITE
-        interpolator = LinearInterpolator()
-    }
+    private val grooves = floatArrayOf(0.48f, 0.6f, 0.72f, 0.86f)
+    private var boostLeft = 0L
 
     init {
         setLayerType(LAYER_TYPE_HARDWARE, null)
@@ -50,11 +43,13 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         invalidate()
     }
 
-    fun setPlaying(playing: Boolean) {
-        when {
-            playing && animate -> if (spin.isPaused) spin.resume() else if (!spin.isStarted) spin.start()
-            else -> if (spin.isRunning) spin.pause()
-        }
+    fun trackChanged() { boostLeft = 520L }
+
+    /** Una vuelta en siete segundos, independientemente de la frecuencia de dibujo. */
+    fun advance(elapsedMs: Long) {
+        val boost = min(boostLeft, elapsedMs)
+        boostLeft -= boost
+        rotation = (rotation + (elapsedMs + boost * 0.86f) * (360f / 7000f)) % 360f
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -84,15 +79,10 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val dr = r * 0.78f
         c.drawCircle(cx, cy, r, glow)
         c.drawCircle(cx, cy, dr, disc)
-        for (f in floatArrayOf(0.48f, 0.6f, 0.72f, 0.86f)) c.drawCircle(cx, cy, dr * f, groove)
+        for (f in grooves) c.drawCircle(cx, cy, dr * f, groove)
         c.drawCircle(cx, cy, dr, sheen)
         c.drawCircle(cx, cy, dr, rim)
         c.drawCircle(cx, cy, r * 0.32f, label)
         note.draw(c)
-    }
-
-    override fun onDetachedFromWindow() {
-        spin.cancel()
-        super.onDetachedFromWindow()
     }
 }

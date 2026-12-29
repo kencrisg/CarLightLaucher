@@ -28,4 +28,6 @@
     <color name="fab_bg">#E61A1D24</color>
     <color name="fab_stroke">#40FFFFFF</color>
     <color name="icon_tile">#24FFFFFF</color>
+    <color name="car_due_text">#FF9191</color>
+    <color name="car_near_text">#FFCA68</color>
 </resources>

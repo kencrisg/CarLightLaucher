@@ -26,6 +26,7 @@ class DockController(
     private val iconPx = ctx.resources.getDimensionPixelSize(R.dimen.dock_icon)
     private var row: LinearLayout? = null
     private val iconStyle = prefs.iconStyle
+    private val motion = Motion(prefs.effects)
     private val accent = Accent.current(prefs)
 
     fun render() {
@@ -76,6 +77,7 @@ class DockController(
         val ib = ItemDockBinding.inflate(inflater, r, false)
         ib.label.text = label
         bind(ib)
+        motion.press(ib.root)
         r.addView(ib.root, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         return ib
     }
@@ -85,7 +87,7 @@ class DockController(
         const val COLUMNS = 4
         const val VISIBLE_SLOTS = 3
 
-        /** Nombres cortos para la cuadrícula (240 dp / 3 columnas: ~9 caracteres caben). */
+        /** Nombres cortos para los cuatro accesos del dock. */
         private val SHORT = mapOf(
             "app.organicmaps.web" to "Mapa",
             "app.organicmaps" to "Mapa",
@@ -93,7 +95,7 @@ class DockController(
             "com.tw.media" to "Música",
             "com.tw.radio" to "Radio",
             "com.carlight.launcher" to "Mi auto",
-            "com.tw.bt" to "Bluetooth",
+            "com.tw.bt" to "BT",
             "com.tw.eq" to "EQ",
             "com.dofun.carsetting" to "Vehículo",
             "com.android.chrome" to "Chrome",
