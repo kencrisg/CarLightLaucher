@@ -23,6 +23,7 @@ import com.carlight.launcher.R
 import com.carlight.launcher.overlay.ForegroundWatcher
 import com.carlight.launcher.prefs.Prefs
 import com.carlight.launcher.prefs.SpeedUnit
+import com.carlight.launcher.prefs.Effects
 import com.carlight.launcher.prefs.NightTrigger
 import com.carlight.launcher.night.HeadlightDetector
 import com.carlight.launcher.night.NightController
@@ -118,6 +119,7 @@ class SettingsActivity : Activity() {
     // ---------------------------------------------------------------- navegación
 
     private fun show(cat: Category) {
+        val switching = current != cat && content.isLaidOut
         current = cat
         renderNav()
         content.removeAllViews()
@@ -131,6 +133,7 @@ class SettingsActivity : Activity() {
             Category.PANEL -> panel()
             Category.SYSTEM -> system()
         }
+        if (switching && Motion(prefs.effects).enabled) content.enter(200, dy = 6f)
     }
 
     private fun renderNav() {
@@ -196,8 +199,8 @@ class SettingsActivity : Activity() {
         }
 
         label(R.string.set_effects)
-        segmented(listOf(R.string.set_effects_full, R.string.set_effects_min), if (prefs.effects) 0 else 1) {
-            prefs.effects = it == 0
+        segmented(listOf(R.string.set_effects_min, R.string.set_effects_elegant, R.string.set_effects_full), prefs.effects.ordinal) {
+            prefs.effects = Effects.entries[it]
             recreate()
         }
         hint(R.string.set_effects_hint)

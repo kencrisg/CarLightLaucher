@@ -70,9 +70,10 @@
     <string name="set_wallpaper_city">Mostrar</string>
     <string name="set_wallpaper_plain">Ocultar</string>
     <string name="set_effects">Efectos visuales</string>
+    <string name="set_effects_elegant">Elegante</string>
     <string name="set_effects_full">Completos</string>
     <string name="set_effects_min">Mínimos</string>
-    <string name="set_effects_hint">Completos: disco que gira y ecualizador animado mientras suena la música.</string>
+    <string name="set_effects_hint">Mínimos conserva los indicadores esenciales. Elegante añade transiciones y respuesta al toque. Completos incluye la entrada del panel, el halo del mapa, el disco y el ecualizador animados.</string>
     <string name="set_speed_unit">Velocidad</string>
     <string name="set_gauge_max">Escala del velocímetro</string>
     <string name="set_clock">Formato de hora</string>

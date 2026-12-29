@@ -4,6 +4,8 @@ import android.content.Context
 import com.carlight.launcher.nav.MapsLauncher
 import com.carlight.launcher.ui.ThemeMode
 
+enum class Effects { MINIMAL, ELEGANT, FULL }
+
 enum class SpeedUnit { KMH, MPH }
 
 /** Qué activa el modo noche (tema automático + brillo nocturno). */
@@ -67,10 +69,16 @@ class Prefs(ctx: Context) {
             .getOrDefault(com.carlight.launcher.apps.IconStyle.COLOR)
         set(v) = sp.edit().putString(KEY_ICONS, v.name).apply()
 
-    /** Efectos visuales completos (esferas, disco girando, ecualizador) o mínimos. */
-    var effects: Boolean
-        get() = sp.getBoolean(KEY_EFFECTS, true)
-        set(v) = sp.edit().putBoolean(KEY_EFFECTS, v).apply()
+    var effects: Effects
+        get() {
+            val saved = sp.getString(KEY_MOTION, null)
+            return Effects.entries.firstOrNull { it.name == saved } ?: when {
+                !sp.contains(KEY_EFFECTS) -> Effects.ELEGANT
+                sp.getBoolean(KEY_EFFECTS, true) -> Effects.FULL
+                else -> Effects.MINIMAL
+            }
+        }
+        set(v) = sp.edit().putString(KEY_MOTION, v.name).apply()
 
     /** Ciudad (skyline) en el fondo. */
     var skyline: Boolean
@@ -189,6 +197,7 @@ class Prefs(ctx: Context) {
         private const val KEY_BACKGROUND = "background"
         private const val KEY_GLASS = "glass_level"
         private const val KEY_ICONS = "icon_style"
+        private const val KEY_MOTION = "motion_level"
         private const val KEY_EFFECTS = "effects"
         private const val KEY_UNIT = "speed_unit"
         private const val KEY_GAUGE_MAX = "gauge_max"

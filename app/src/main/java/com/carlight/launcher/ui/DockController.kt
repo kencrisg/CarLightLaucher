@@ -26,6 +26,7 @@ class DockController(
     private val iconPx = ctx.resources.getDimensionPixelSize(R.dimen.dock_icon)
     private var row: LinearLayout? = null
     private val iconStyle = prefs.iconStyle
+    private val motion = Motion(prefs.effects)
     private val accent = Accent.current(prefs)
 
     fun render() {
@@ -76,6 +77,7 @@ class DockController(
         val ib = ItemDockBinding.inflate(inflater, r, false)
         ib.label.text = label
         bind(ib)
+        motion.press(ib.root)
         r.addView(ib.root, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         return ib
     }

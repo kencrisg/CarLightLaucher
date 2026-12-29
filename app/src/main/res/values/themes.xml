@@ -103,10 +103,11 @@
 
     <!-- Botón flotante redondo sobre el mapa -->
     <style name="MapFab">
-        <item name="android:layout_width">48dp</item>
-        <item name="android:layout_height">48dp</item>
-        <item name="android:background">@drawable/bg_map_fab</item>
-        <item name="android:scaleType">center</item>
+        <item name="android:layout_width">76dp</item>
+        <item name="android:layout_height">60dp</item>
+        <item name="android:elevation">3dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@android:color/white</item>
     </style>
 
     <style name="DemoBadge">

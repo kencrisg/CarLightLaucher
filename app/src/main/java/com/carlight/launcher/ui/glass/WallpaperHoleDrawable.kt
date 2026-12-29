@@ -34,6 +34,11 @@ class WallpaperHoleDrawable(
     private val holeRect = RectF()
     private var radius = 0f
     private var glowColor = 0
+    var glowStrength = 1f
+        set(value) {
+            field = value
+            invalidateSelf()
+        }
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1f }
     private val glowRect = RectF()
     private val glowWidth = res.getDimension(R.dimen.gap)
@@ -84,7 +89,7 @@ class WallpaperHoleDrawable(
                 val offset = i + 0.5f
                 glowRect.set(holeRect)
                 glowRect.inset(-offset, -offset)
-                glowPaint.alpha = (180f * t * t).toInt()
+                glowPaint.alpha = (180f * glowStrength * t * t).toInt().coerceIn(0, 255)
                 canvas.drawRoundRect(glowRect, radius + offset, radius + offset, glowPaint)
             }
         }

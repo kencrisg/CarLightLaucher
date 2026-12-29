@@ -50,7 +50,25 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         invalidate()
     }
 
+    private var boost: ValueAnimator? = null
+
+    fun trackChanged() {
+        if (!spin.isRunning || spin.isPaused) return
+        boost?.cancel()
+        var previous = 0L
+        boost = ValueAnimator.ofInt(0, 450).apply {
+            duration = 520
+            addUpdateListener {
+                val extra = (it.animatedValue as Int).toLong()
+                spin.currentPlayTime += extra - previous
+                previous = extra
+            }
+            start()
+        }
+    }
+
     fun setPlaying(playing: Boolean) {
+        if (!playing) boost?.cancel()
         when {
             playing && animate -> if (spin.isPaused) spin.resume() else if (!spin.isStarted) spin.start()
             else -> if (spin.isRunning) spin.pause()
@@ -92,6 +110,7 @@ class DiscView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 
     override fun onDetachedFromWindow() {
+        boost?.cancel()
         spin.cancel()
         super.onDetachedFromWindow()
     }

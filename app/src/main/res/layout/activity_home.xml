@@ -328,15 +328,13 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Botones flotantes sobre el mapa (estilo Android Auto) -->
+            <!-- Controles compactos con margen táctil adicional para el GPS. -->
             <LinearLayout
-                android:id="@+id/mapButtons"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
-                android:layout_margin="14dp"
-                android:background="@drawable/bg_map_controls"
-                android:elevation="5dp"
+                android:layout_marginTop="8dp"
+                android:clipChildren="false"
                 android:orientation="vertical">
 
                 <ImageButton
@@ -345,31 +343,21 @@
                     android:contentDescription="@string/cd_map_fullscreen"
                     android:src="@drawable/ic_fullscreen" />
 
-                <View
-                    android:id="@+id/mapDivider"
-                    android:layout_width="26dp"
-                    android:layout_height="1dp"
-                    android:layout_gravity="center_horizontal"
-                    android:background="@color/fab_stroke" />
-
                 <ImageButton
                     android:id="@+id/mapReload"
                     style="@style/MapFab"
                     android:contentDescription="@string/cd_map_reload"
                     android:src="@drawable/ic_refresh" />
-
             </LinearLayout>
 
             <ImageButton
                 android:id="@+id/mapCenter"
+                style="@style/MapFab"
                 android:layout_width="96dp"
                 android:layout_height="96dp"
                 android:layout_gravity="bottom|end"
                 android:contentDescription="@string/cd_map_center"
-                android:elevation="7dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_my_position"
-                android:tint="@android:color/white" />
+                android:src="@drawable/ic_my_position" />
         </FrameLayout>
 
         <!-- ================= DERECHA ================= -->

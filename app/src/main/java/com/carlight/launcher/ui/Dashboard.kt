@@ -1,5 +1,6 @@
 package com.carlight.launcher.ui
 
+import android.animation.ValueAnimator
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -71,6 +72,14 @@ class Dashboard(
     private val glass = GlassBackground(ctx, night, prefs.skyline, prefs.background, prefs.glassLevel, null) { wallpaper.setBitmap(it) }
     private val accent = Accent.current(prefs)
     private val unit = prefs.speedUnit
+    private val motion = Motion(prefs.effects)
+    private val song = FadingText(b.btTitle, 250)
+    private val artist = FadingText(b.btArtist, 250)
+    private val frequency = FadingText(b.radioFreq, 180)
+    private var playing: Boolean? = null
+    private var firstStart = true
+    private var halo: ValueAnimator? = null
+    private val fills = mutableListOf<ValueAnimator>()
     private val drawer: AppDrawer
     private val dock: DockController
 
@@ -98,8 +107,15 @@ class Dashboard(
         }
     }
 
+    private fun updateSky(visible: Boolean) {
+        val now = java.util.Calendar.getInstance()
+        val minutes = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        b.skyBadge.update(minutes, prefs.dayStart, prefs.nightStart, visible && motion.enabled)
+    }
+
     private val timeTickReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            updateSky(started && !drawer.isOpen)
             if (ThemeController.isNight(ctx) != night) callbacks.onThemeChanged()
         }
     }
@@ -117,22 +133,41 @@ class Dashboard(
             b.mapPlaceholder.setText(R.string.map_tap_to_open)
             b.mapHole.setOnClickListener { launching(); callbacks.onMapFullscreen() }
             b.mapReload.visibility = View.GONE
-            b.mapDivider.visibility = View.GONE
             b.mapCenter.visibility = View.GONE
         }
         b.mapCenter.setOnClickListener {
+            if (motion.enabled) {
+                val pivot = android.view.animation.Animation.RELATIVE_TO_SELF
+                it.startAnimation(android.view.animation.ScaleAnimation(
+                    1f, 0.91f, 1f, 0.91f, pivot, 0.5f, pivot, 0.5f
+                ).apply {
+                    duration = 100
+                    repeatMode = android.view.animation.Animation.REVERSE
+                    repeatCount = 1
+                })
+                if (motion.full) illuminate(false)
+            }
             val clicked = runCatching {
                 com.carlight.launcher.overlay.ForegroundWatcher.instance?.clickMyPosition()
             }.getOrNull()
             if (clicked != true) android.widget.Toast.makeText(ctx, R.string.map_center_failed, android.widget.Toast.LENGTH_SHORT).show()
         }
-        b.mapReload.setOnClickListener { callbacks.onMapReload() }
+        b.mapReload.setOnClickListener {
+            callbacks.onMapReload()
+            if (motion.enabled && started) {
+                it.rotation = 0f
+                it.animate().rotation(360f).setDuration(450).start()
+            }
+        }
         b.mapFullscreen.setOnClickListener { launching(); callbacks.onMapFullscreen() }
 
         drawer = AppDrawer(
             b, repo,
             onLaunch = { launching(); AppLauncher.launch(ctx, it.component) },
-            onVisibilityChanged = { open -> callbacks.onPassthroughChanged(!open) },
+            onVisibilityChanged = { open ->
+                updateSky(started && !open)
+                callbacks.onPassthroughChanged(!open)
+            },
         )
         dock = DockController(
             container = b.dock,
@@ -166,13 +201,24 @@ class Dashboard(
     fun start() {
         if (started) return
         started = true
-        ctx.registerReceiver(timeTickReceiver, IntentFilter(Intent.ACTION_TIME_TICK))
+        updateSky(!drawer.isOpen)
+        ctx.registerReceiver(timeTickReceiver, IntentFilter(Intent.ACTION_TIME_TICK).apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        })
         radio.start(::renderRadio)
         bt.start(::renderBt)
         speed.start(::renderSpeed)
         com.carlight.launcher.drive.TripComputer.addListener(tripListener)
         renderTrip()
-        renderCarReminder()
+        renderCarReminder(animate = firstStart && motion.enabled)
+        if (firstStart && motion.full) {
+            listOf(b.cardSpeed, b.cardClock, b.cardBt).forEach { it.enter(350, dx = -10f) }
+            listOf(b.cardRadio, b.cardCar).forEach { it.enter(350, dx = 10f) }
+            b.dock.enter(260, dy = 8f, delay = 260)
+            illuminate(true)
+        }
+        firstStart = false
         if (mapEmbedded && prefs.showManeuver) {
             com.carlight.launcher.nav.NavState.addListener(navListener)
             renderManeuver(com.carlight.launcher.nav.NavState.current)
@@ -183,6 +229,18 @@ class Dashboard(
     fun stop() {
         if (!started) return
         started = false
+        updateSky(false)
+        stopFills()
+        halo?.cancel()
+        wallpaper.glowStrength = 1f
+        b.mapReload.animate().cancel()
+        b.mapReload.rotation = 0f
+        listOf(b.cardSpeed, b.cardClock, b.cardBt, b.cardRadio, b.cardCar, b.dock,
+            b.mapManeuver, b.mapCenter, b.speedGauge, b.tripView).forEach { it.clearAnimation() }
+        song.finish()
+        artist.finish()
+        frequency.finish()
+        playing = null
         runCatching { ctx.unregisterReceiver(timeTickReceiver) }
         radio.stop()
         bt.stop()
@@ -191,7 +249,7 @@ class Dashboard(
         com.carlight.launcher.nav.NavState.removeListener(navListener)
         b.btDisc.setPlaying(false)   // sin animaciones mientras el panel no se ve
         b.btEq.setPlaying(false)
-        if (drawer.isOpen) drawer.hide()
+        if (drawer.isOpen) drawer.hide(immediate = true)
     }
 
     fun destroy() {
@@ -216,11 +274,21 @@ class Dashboard(
     }
 
     private fun launching() {
-        if (drawer.isOpen) drawer.hide()
+        if (drawer.isOpen) drawer.hide(immediate = true)
         callbacks.onLaunchingApp()
     }
 
     // ---------- Mapa ----------
+
+    private fun illuminate(intro: Boolean) {
+        if (!mapEmbedded) return
+        halo?.cancel()
+        halo = ValueAnimator.ofFloat(if (intro) 0.25f else 1f, 1.65f, 1f).apply {
+            duration = if (intro) 760 else 360
+            addUpdateListener { wallpaper.glowStrength = it.animatedValue as Float }
+            start()
+        }
+    }
 
     private fun updateHole() {
         if (!mapEmbedded) return
@@ -289,25 +357,35 @@ class Dashboard(
         }
         wallpaper.setHoleGlow(accent.end)
 
-        // Solo se reduce el fondo a 68 dp. Los 96 dp completos reciben toques en updateHole().
-        b.mapCenter.background = android.graphics.drawable.InsetDrawable(
-            android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x40FFFFFF),
-                accent.pill(0f, oval = true),
-                null,
-            ),
-            (14 * d).toInt(),
-        )
-        // InsetDrawable reemplaza el padding del XML al asignar el fondo en Android 8.
-        val gpsPadding = (30 * d).toInt()
-        b.mapCenter.setPadding(gpsPadding, gpsPadding, gpsPadding, gpsPadding)
+        // Círculos de 44 dp a 16 dp del marco. El GPS conserva su área táctil
+        // de 96 dp, extendida hacia el interior del mapa.
+        fun mapButton(button: android.widget.ImageButton, iconInset: Int) {
+            val gps = button === b.mapCenter
+            val edge = (16 * d).toInt()
+            val left = if (gps) (36 * d).toInt() else edge
+            val bottom = if (gps) edge else (8 * d).toInt()
+            val top = if (gps) left else bottom
+            button.background = android.graphics.drawable.InsetDrawable(
+                android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x40FFFFFF),
+                    accent.pill(0f, oval = true),
+                    null,
+                ),
+                left, top, edge, bottom,
+            )
+            // Compensa el espacio transparente de cada icono.
+            val pad = (iconInset * d).toInt()
+            button.setPadding(left + pad, top + pad, edge + pad, bottom + pad)
+        }
+        mapButton(b.mapFullscreen, 5)
+        mapButton(b.mapReload, 7)
+        mapButton(b.mapCenter, 11)
 
         // Efectos visuales
-        b.skyBadge.night = night
         b.btDisc.setAccent(accent.start, accent.end)
-        b.btDisc.animate = prefs.effects
+        b.btDisc.animate = motion.full
         b.btEq.setColor(accent.end)
-        b.btEq.animate = prefs.effects
+        b.btEq.animate = motion.full
         b.radioDial.setAccent(accent.end)
 
         // Acento: botón ▶ de la música
@@ -345,10 +423,13 @@ class Dashboard(
 
     private fun setupTripCard() {
         b.cardSpeed.setOnClickListener {
+            b.speedGauge.clearAnimation()
+            b.tripView.clearAnimation()
             val showTrip = b.tripView.visibility != View.VISIBLE
             b.tripView.visibility = if (showTrip) View.VISIBLE else View.GONE
             b.speedGauge.visibility = if (showTrip) View.GONE else View.VISIBLE
             renderTrip()
+            if (motion.enabled) (if (showTrip) b.tripView else b.speedGauge).enter(230, dy = 5f)
         }
         b.cardSpeed.setOnLongClickListener {
             com.carlight.launcher.drive.TripComputer.reset()
@@ -377,8 +458,14 @@ class Dashboard(
 
     // ---------- Recordatorio de mantenimiento ----------
 
+    private fun stopFills() {
+        fills.forEach { it.cancel() }
+        fills.clear()
+    }
+
     /** Tarjeta "Mi auto": kilometraje + los 3 recordatorios más urgentes con barra de progreso. */
-    private fun renderCarReminder() {
+    private fun renderCarReminder(animate: Boolean = false) {
+        stopFills()
         b.cardCar.setOnClickListener { launching(); callbacks.onOpenCar() }
         val car = dashboardCar
         displayedKm = car.odometerKm
@@ -461,7 +548,15 @@ class Dashboard(
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (6 * d).toInt() })
             list.addView(android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
                 max = 1000
-                progress = (used(item) * 1000).toInt()
+                val target = (used(item) * max).toInt()
+                if (animate && target > 0) {
+                    progress = 0
+                    fills += android.animation.ObjectAnimator.ofInt(this, "progress", 0, target).apply {
+                        duration = 650
+                        interpolator = android.view.animation.DecelerateInterpolator()
+                        start()
+                    }
+                } else progress = target
                 progressTintList = android.content.res.ColorStateList.valueOf(color)
                 progressBackgroundTintList = android.content.res.ColorStateList.valueOf(ctx.getColor(R.color.gauge_track))
             }, android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (6 * d).toInt()).apply {
@@ -476,9 +571,12 @@ class Dashboard(
 
     private fun renderManeuver(m: com.carlight.launcher.nav.NavState.Maneuver?) {
         if (m == null) {
+            b.mapManeuver.clearAnimation()
             b.mapManeuver.visibility = View.GONE
         } else {
+            val entering = b.mapManeuver.visibility != View.VISIBLE
             b.mapManeuver.visibility = View.VISIBLE
+            if (entering && motion.enabled) b.mapManeuver.enter(270, dy = -6f)
             b.maneuverDistance.text = m.distance
             b.maneuverStreet.text = m.street
             b.maneuverStreet.visibility = if (m.street.isEmpty()) View.GONE else View.VISIBLE
@@ -498,26 +596,43 @@ class Dashboard(
     private fun setupBtCard() {
         // Toda la tarjeta abre la app (fácil de tocar conduciendo); la fila de controles no.
         b.cardBt.setOnClickListener { launching(); bt.open() }
+        motion.press(b.btPlay)
         b.btPlay.setOnClickListener { bt.playPause() }
         b.btNext.setOnClickListener { bt.next() }
         b.btPrev.setOnClickListener { bt.prev() }
     }
 
     private fun renderBt(s: BtState) {
-        b.btTitle.text = when {
+        val title = when {
             s.title != null -> s.title
             !s.connected -> ctx.getString(R.string.bt_disconnected)
             else -> ctx.getString(R.string.bt_idle_title)
         }
-        b.btArtist.text = when {
+        val subtitle = when {
             s.artist != null -> s.artist
             !s.connected -> ctx.getString(R.string.bt_disconnected_hint)
             s.title != null -> ""
             else -> ctx.getString(R.string.bt_idle_subtitle)
         }
-        b.btPlay.setImageResource(if (s.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        val animate = motion.enabled && playing != null
+        val changed = song.update(title, animate)
+        artist.update(subtitle, animate)
+        if (playing != s.playing) {
+            val next = if (s.playing) R.drawable.ic_pause else R.drawable.ic_play
+            if (animate) {
+                val old = if (s.playing) R.drawable.ic_play else R.drawable.ic_pause
+                val transition = android.graphics.drawable.TransitionDrawable(
+                    arrayOf(ctx.getDrawable(old)!!, ctx.getDrawable(next)!!)
+                )
+                transition.isCrossFadeEnabled = true
+                b.btPlay.setImageDrawable(transition)
+                transition.startTransition(180)
+            } else b.btPlay.setImageResource(next)
+            playing = s.playing
+        }
         b.btDisc.setPlaying(s.playing && started)
         b.btEq.setPlaying(s.playing && started)
+        if (changed && s.playing && s.title != null && motion.full) b.btDisc.trackChanged()
         b.btDemo.visibility = if (s.demo) View.VISIBLE else View.GONE
     }
 
@@ -539,7 +654,7 @@ class Dashboard(
 
     private fun renderRadio(s: RadioState) {
         val freq = s.formatFrequency()
-        b.radioFreq.text = freq ?: ctx.getString(R.string.radio_unknown)
+        frequency.update(freq ?: ctx.getString(R.string.radio_unknown), motion.enabled)
         b.radioUnit.visibility = if (freq != null) View.VISIBLE else View.GONE
         b.radioDial.setFrequency(s.frequency)
         b.radioSub.text = when {
