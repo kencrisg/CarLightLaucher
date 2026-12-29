@@ -74,7 +74,8 @@ class Dashboard(
     private val dock: DockController
 
     private val holeInWindow = Rect()
-    private val islandRects = listOf(Rect(), Rect(), Rect())
+    private val mapControls by lazy { listOf(b.mapFullscreen, b.mapReload, b.mapCenter, b.mapManeuver) }
+    private val islandRects by lazy { mapControls.map { Rect() } }
     private val holeInRoot = Rect()
     private val tmp = IntArray(2)
     private var started = false
@@ -112,6 +113,13 @@ class Dashboard(
             b.mapPlaceholder.setText(R.string.map_tap_to_open)
             b.mapHole.setOnClickListener { launching(); callbacks.onMapFullscreen() }
             b.mapReload.visibility = View.GONE
+            b.mapCenter.visibility = View.GONE
+        }
+        b.mapCenter.setOnClickListener {
+            val clicked = runCatching {
+                com.carlight.launcher.overlay.ForegroundWatcher.instance?.clickMyPosition()
+            }.getOrNull()
+            if (clicked != true) android.widget.Toast.makeText(ctx, R.string.map_center_failed, android.widget.Toast.LENGTH_SHORT).show()
         }
         b.mapReload.setOnClickListener { callbacks.onMapReload() }
         b.mapFullscreen.setOnClickListener { launching(); callbacks.onMapFullscreen() }
@@ -219,7 +227,7 @@ class Dashboard(
         wallpaper.setHole(holeInRoot, ctx.resources.getDimension(R.dimen.card_radius))
 
         // Los botones flotantes del mapa siguen siendo nuestros (táctiles).
-        listOf(b.mapFullscreen, b.mapReload, b.mapManeuver).forEachIndexed { i, v ->
+        mapControls.forEachIndexed { i, v ->
             if (v.visibility != View.VISIBLE) { islandRects[i].setEmpty(); return@forEachIndexed }
             v.getLocationInWindow(tmp)
             islandRects[i].set(tmp[0], tmp[1], tmp[0] + v.width, tmp[1] + v.height)
@@ -307,7 +315,12 @@ class Dashboard(
 
     // ---------- Computadora de viaje / alerta ----------
 
-    private val tripListener: () -> Unit = { renderTrip() }
+    private val dashboardCar by lazy { com.carlight.launcher.car.CarData(ctx) }
+    private var displayedKm = -1
+    private val tripListener: () -> Unit = {
+        renderTrip()
+        if (dashboardCar.odometerKm != displayedKm) renderCarReminder()
+    }
 
     private fun setupTripCard() {
         b.cardSpeed.setOnClickListener {
@@ -346,7 +359,8 @@ class Dashboard(
     /** Tarjeta "Mi auto": kilometraje + los 2 recordatorios más urgentes con barra de progreso. */
     private fun renderCarReminder() {
         b.cardCar.setOnClickListener { launching(); callbacks.onOpenCar() }
-        val car = com.carlight.launcher.car.CarData(ctx)
+        val car = dashboardCar
+        displayedKm = car.odometerKm
         val list = b.carList
         list.removeAllViews()
         val d = ctx.resources.displayMetrics.density
@@ -368,7 +382,9 @@ class Dashboard(
             val byTime = i.daysLeft()?.takeIf { period > 0f }?.let { 1f - it / period } ?: 0f
             return maxOf(byKm, byTime).coerceIn(0f, 1f)
         }
-        car.items().sortedByDescending { used(it) }.take(2).forEach { item ->
+        car.items().filterNot { it.needsBeltSetup }
+            .sortedWith(compareByDescending<com.carlight.launcher.car.CarData.Item> { it.status(odo) }
+                .thenByDescending { used(it) }).take(2).forEach { item ->
             val status = item.status(odo)
             val color = when (status) { 2 -> 0xFFEF4444.toInt(); 1 -> 0xFFF59E0B.toInt(); else -> accent.end }
             val kmLeft = item.kmLeft(odo)
@@ -382,7 +398,7 @@ class Dashboard(
             }
             val row = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.HORIZONTAL }
             row.addView(android.widget.TextView(ctx).apply {
-                text = item.name
+                text = if (item.isBelt) "Banda distribución" else item.name
                 textSize = 14f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END

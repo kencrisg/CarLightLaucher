@@ -342,6 +342,13 @@
                     android:layout_marginTop="8dp"
                     android:contentDescription="@string/cd_map_reload"
                     android:src="@drawable/ic_refresh" />
+
+                <ImageButton
+                    android:id="@+id/mapCenter"
+                    style="@style/MapFab"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/cd_map_center"
+                    android:src="@drawable/ic_my_position" />
             </LinearLayout>
         </FrameLayout>
 

@@ -11,7 +11,8 @@ import java.util.Calendar
  */
 class CarData(ctx: Context) {
 
-    private val sp = ctx.applicationContext.getSharedPreferences("car", Context.MODE_PRIVATE)
+    private val app = ctx.applicationContext
+    private val sp = app.getSharedPreferences("car", Context.MODE_PRIVATE)
 
     // ---------------------------------------------------------------- odómetro
 
@@ -28,10 +29,13 @@ class CarData(ctx: Context) {
 
     fun setOdometer(km: Int) {
         sp.edit().putInt(KEY_ODO_BASE, km).putLong(KEY_ODO_GPS, 0L).apply()
+        checkBelt()
     }
 
     fun addGpsMeters(m: Double) {
+        val before = odometerKm
         sp.edit().putLong(KEY_ODO_GPS, java.lang.Double.doubleToRawLongBits(gpsMeters + m)).apply()
+        if (before != odometerKm) checkBelt()
     }
 
     // ---------------------------------------------------------------- mantenimiento
@@ -49,6 +53,8 @@ class CarData(ctx: Context) {
         /** Mes fijo del año (1..12) en que toca, p. ej. la matriculación. 0 = no aplica. */
         val month: Int = 0,
     ) {
+        val isBelt get() = id == BELT
+        val needsBeltSetup get() = isBelt && everyKm == 0
         val isMonthly get() = id == PLATE
 
         fun kmLeft(odo: Int): Int? = if (everyKm > 0) lastKm + everyKm - odo else null
@@ -113,6 +119,24 @@ class CarData(ctx: Context) {
                 .put("month", it.month))
         }
         sp.edit().putString(KEY_ITEMS, arr.toString()).apply()
+        checkBelt()
+    }
+
+    private fun checkBelt() {
+        if (!hasOdometer) return
+        val belt = items().first { it.isBelt }
+        BeltNotification.update(app, sp, belt, odometerKm)
+    }
+
+    fun updateMaintenance(id: String, lastKm: Int, interval: Int, months: Int) {
+        require(id == OIL || id == GEARBOX || id == BELT)
+        require(lastKm in 0..odometerKm && interval in 0..(Int.MAX_VALUE - lastKm))
+        require(months >= 0 && (interval > 0 || months > 0))
+        require(id != BELT || months == 0)
+        // Editar el kilometraje no equivale a marcar el cambio como hecho hoy.
+        saveItems(items().map {
+            if (it.id == id) it.copy(lastKm = lastKm, everyKm = interval, everyMonths = months) else it
+        })
     }
 
     fun markDone(id: String) = saveItems(items().map {
@@ -121,10 +145,6 @@ class CarData(ctx: Context) {
 
     fun setMonth(id: String, month: Int) = saveItems(items().map {
         if (it.id == id) it.copy(month = month, lastDate = 0L) else it
-    })
-
-    fun updateInterval(id: String, km: Int, months: Int) = saveItems(items().map {
-        if (it.id == id) it.copy(everyKm = km, everyMonths = months) else it
     })
 
     /** El ítem más urgente que se acerca o venció (para el aviso del panel). */
@@ -140,6 +160,7 @@ class CarData(ctx: Context) {
         return listOf(
             Item(OIL, "Cambio de aceite", 5000, 6, odo, now),
             Item(GEARBOX, "Aceite de caja", 40000, 0, odo, now),
+            Item(BELT, "Cambio de banda de distribución", 0, 0, 0, 0L),
             Item(PLATE, "Matriculación", 0, 0, odo, 0L, month = 0),
         )
     }
@@ -221,6 +242,7 @@ class CarData(ctx: Context) {
     companion object {
         const val OIL = "oil"
         const val GEARBOX = "gearbox"
+        const val BELT = "timing_belt"
         const val PLATE = "plate"
         private const val KEY_ODO_BASE = "odo_base"
         private const val KEY_ODO_GPS = "odo_gps"
